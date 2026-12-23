@@ -10,6 +10,7 @@ import socket, {
     sendReaction
 } from "../net/socketClient.js";
 import { initScreenShare } from "../net/screenShare.js";
+import { initYouTube } from "./youtube.js";
 
 const joinForm = document.getElementById("join-form");
 
@@ -51,9 +52,13 @@ let screenShareStarting = false;
 let screenShareLive = false;
 let countdownTimer = null;
 let remoteStreamTimer = null;
+let youtube = null;
+let roomState = null;
 
 export function initRoomUI({ onScreenStream }) {
     onScreenStreamChange = onScreenStream;
+    youtube = initYouTube({ onError: (message) => showNotification(message, "warning") });
+    socket.on("disconnect", clearRoomState);
     screenShare = initScreenShare({
         onRemoteStart: () => {
             addChatMessage("System", "The host started screen sharing.");
@@ -117,6 +122,11 @@ export function initRoomUI({ onScreenStream }) {
     return {
         cleanup() {
             window.clearTimeout(remoteStreamTimer);
+            socket.off("disconnect", clearRoomState);
+            youtube?.cleanup();
+            youtube = null;
+            roomState = null;
+            isHost = false;
             joinForm.removeEventListener("submit", handleJoin);
             enterTheatreBtn.removeEventListener("click", enterRoom);
             copyRoomBtn.removeEventListener("click", handleCopyRoom);
@@ -209,18 +219,17 @@ async function handleShareScreen() {
         const stream = await navigator.mediaDevices.getDisplayMedia({
             video: {
                 width: {
-                    ideal: 1920,
-                    max: 3840
+                    ideal: 1280,
+                    max: 1280
                 },
                 height: {
-                    ideal: 1080,
-                    max: 2160
+                    ideal: 720,
+                    max: 720
                 },
                 frameRate: {
                     ideal: 30,
-                    max: 60
-                },
-                resizeMode: "none"
+                    max: 30
+                }
             },
             audio: true
         });
@@ -228,6 +237,9 @@ async function handleShareScreen() {
         localScreenStream = stream;
         updateShareControls();
         const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack && "contentHint" in videoTrack) {
+            videoTrack.contentHint = "motion";
+        }
         videoTrack?.addEventListener("ended", stopScreenShare, { once: true });
 
         const countdownSeconds = Number(shareCountdownSelect.value);
@@ -314,16 +326,23 @@ function handleRemoteChatMessage(message) {
 }
 
 function handleRoomState(room) {
+    roomState = room;
     isHost = room?.members?.[socket.id]?.role === "host";
     updateShareControls();
 }
 
+function clearRoomState() {
+    handleRoomState(null);
+}
+
 function updateShareControls() {
     const shareIsBusy = screenShareStarting || Boolean(localScreenStream);
+    const youtubeActive = Boolean(roomState?.youtube);
 
-    shareCountdownControl.classList.toggle("hidden", !isHost || shareIsBusy);
-    shareScreenBtn.classList.toggle("hidden", !isHost || shareIsBusy);
+    shareCountdownControl.classList.toggle("hidden", !isHost || shareIsBusy || youtubeActive);
+    shareScreenBtn.classList.toggle("hidden", !isHost || shareIsBusy || youtubeActive);
     stopShareBtn.classList.toggle("hidden", !isHost || !localScreenStream);
+    youtube?.receiveRoom(roomState, shareIsBusy);
 }
 
 function handleRoomJoinError({ message }) {

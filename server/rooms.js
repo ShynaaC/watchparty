@@ -32,6 +32,7 @@ export function createRoom(roomCode, hostId, hostName) {
         },
         seats: {},
         screenSharerId: null,
+        youtube: null,
         messages: []
     };
 
@@ -146,6 +147,10 @@ export function beginScreenShare(roomCode, socketId) {
 
     if (room.hostId !== socketId) {
         return { ok: false, message: "Only the host can share the screen." };
+    }
+
+    if (room.youtube) {
+        return { ok: false, message: "Stop YouTube playback before sharing your screen." };
     }
 
     room.screenSharerId = socketId;

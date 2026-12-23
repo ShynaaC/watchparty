@@ -97,6 +97,7 @@
             </button>
         </section>
         <section id="screen-controls" aria-label="Screen controls">
+            <button id="open-youtube" type="button" hidden>YouTube</button>
             <button id="enable-screen-audio" class="hidden" type="button">Enable Audio</button>
             <label id="share-countdown-control" class="hidden">
                 <span>Countdown</span>
@@ -109,6 +110,25 @@
             </label>
             <button id="share-screen-btn" type="button">Share Screen</button>
             <button id="stop-share-btn" class="hidden" type="button">Stop Share</button>
+        </section>
+
+        <section id="youtube-panel" aria-label="YouTube watch party" hidden>
+            <form id="youtube-form" hidden>
+                <input id="youtube-link" type="url" aria-label="YouTube video link"
+                    placeholder="Paste a YouTube video link" required maxlength="500">
+                <button type="submit">Load Video</button>
+                <button id="close-youtube" type="button">Close</button>
+            </form>
+            <div id="youtube-player-slot" hidden></div>
+            <div id="youtube-controls" hidden>
+                <button id="youtube-toggle" type="button">Play</button>
+                <input id="youtube-seek" type="range" min="0" max="0" step="1" value="0"
+                    aria-label="Room playback position">
+                <button id="youtube-join" type="button" hidden>Resume Playback</button>
+                <button id="youtube-mute" type="button" aria-pressed="false">Mute</button>
+                <button id="youtube-stop" type="button">Stop Video</button>
+            </div>
+            <p id="youtube-status" role="status" hidden></p>
         </section>
 
         <section id="emote-bar" aria-label="Reactions">

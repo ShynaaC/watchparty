@@ -10,6 +10,7 @@ import {
     removeMember,
     takeSeat
 } from "./rooms.js";
+import { updateYouTubePlayback } from "./youtube.js";
 
 export function registerSocketHandlers(io) {
     io.on("connection", (socket) => {
@@ -74,7 +75,7 @@ export function registerSocketHandlers(io) {
 
             socket.join(roomCode);
             socket.data.roomCode = roomCode;
-            io.to(roomCode).emit("room:state", room);
+            io.to(roomCode).emit("room:state", { ...room, serverTime: Date.now() });
 
             if (room.screenSharerId && room.screenSharerId !== socket.id) {
                 socket.emit("screen:started", {
@@ -135,6 +136,20 @@ export function registerSocketHandlers(io) {
             }
         });
 
+        socket.on("youtube:command", (command, reply) => {
+            if (typeof reply !== "function") {
+                return;
+            }
+
+            const room = getRoom(socket.data.roomCode);
+            const result = updateYouTubePlayback(room, socket.id, command);
+
+            if (result.ok) {
+                io.to(room.code).emit("room:state", { ...room, serverTime: Date.now() });
+            }
+            reply(result);
+        });
+
         socket.on("screen:start", (reply) => {
             const respond = typeof reply === "function" ? reply : () => {};
             const roomCode = socket.data.roomCode;
@@ -173,6 +188,11 @@ export function registerSocketHandlers(io) {
 
             if (![3, 5, 10].includes(duration)) {
                 respond({ ok: false, message: "Choose a valid countdown length." });
+                return;
+            }
+
+            if (room.youtube) {
+                respond({ ok: false, message: "Stop YouTube playback before sharing your screen." });
                 return;
             }
 
