@@ -76,6 +76,7 @@ const CAMERA_KEYS = new Set([
 ]);
 
 const canvas = document.getElementById("experience-canvas");
+const enableScreenAudio = document.getElementById("enable-screen-audio");
 const landingScreen = document.getElementById("landing-screen");
 
 let renderer;
@@ -367,8 +368,31 @@ function setScreenStream(stream, { muted = true } = {}) {
     screenMaterial.map = screenTexture;
     screenMaterial.needsUpdate = true;
 
-    screenVideo.play().catch(() => {
-        console.warn("Screen video playback was blocked by the browser.");
+    const video = screenVideo;
+    video.play().catch(async (error) => {
+        if (screenVideo !== video || muted || error.name !== "NotAllowedError") {
+            return;
+        }
+
+        video.muted = true;
+        enableScreenAudio.classList.remove("hidden");
+        enableScreenAudio.onclick = async () => {
+            video.muted = false;
+
+            try {
+                await video.play();
+                if (screenVideo === video) {
+                    enableScreenAudio.classList.add("hidden");
+                }
+            } catch {
+                video.muted = true;
+                if (screenVideo === video) {
+                    void video.play().catch(console.warn);
+                }
+            }
+        };
+
+        await video.play().catch(console.warn);
     });
 }
 
@@ -596,6 +620,9 @@ function easeInOutCubic(t) {
 }
 
 function disposeScreenTexture() {
+    enableScreenAudio.classList.add("hidden");
+    enableScreenAudio.onclick = null;
+
     if (screenVideo) {
         screenVideo.pause();
         screenVideo.srcObject = null;

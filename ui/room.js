@@ -50,17 +50,26 @@ let isHost = false;
 let screenShareStarting = false;
 let screenShareLive = false;
 let countdownTimer = null;
+let remoteStreamTimer = null;
 
 export function initRoomUI({ onScreenStream }) {
     onScreenStreamChange = onScreenStream;
     screenShare = initScreenShare({
         onRemoteStart: () => {
             addChatMessage("System", "The host started screen sharing.");
+            window.clearTimeout(remoteStreamTimer);
+            remoteStreamTimer = window.setTimeout(() => {
+                const message = "Shared video has not arrived. Ask the host to stop and share again.";
+                showNotification(message, "warning");
+                addChatMessage("System", message);
+            }, 12000);
         },
         onRemoteStream: (stream) => {
+            window.clearTimeout(remoteStreamTimer);
             onScreenStreamChange(stream, { muted: false });
         },
         onRemoteStop: () => {
+            window.clearTimeout(remoteStreamTimer);
             onScreenStreamChange(null);
             addChatMessage("System", "Screen share stopped.");
         },
@@ -71,6 +80,8 @@ export function initRoomUI({ onScreenStream }) {
             );
         },
         onError: (message) => {
+            window.clearTimeout(remoteStreamTimer);
+            showNotification(message, "warning");
             addChatMessage("System", message);
         }
     });
@@ -105,6 +116,7 @@ export function initRoomUI({ onScreenStream }) {
 
     return {
         cleanup() {
+            window.clearTimeout(remoteStreamTimer);
             joinForm.removeEventListener("submit", handleJoin);
             enterTheatreBtn.removeEventListener("click", enterRoom);
             copyRoomBtn.removeEventListener("click", handleCopyRoom);
